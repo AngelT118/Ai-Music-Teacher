@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lin Mama 陪练 — Violin Practice Coach</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #1a1614;
+      --surface: #25201d;
+      --surface-2: #2f2925;
+      --border: #3d352f;
+      --text: #f4ede4;
+      --text-dim: #a89e91;
+      --accent: #c43b3b;
+      --accent-dim: #8a2828;
+      --gold: #d4a843;
+      --good: #6fbf6a;
+      --bad: #e07b5e;
+      --shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .app {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+    header h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    header h1 .zh { color: var(--accent); margin-left: 8px; }
+    header .subtitle {
+      color: var(--text-dim);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    header .settings-btn {
+      position: absolute;
+      top: 20px;
+      right: 0;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    header .settings-btn:hover { color: var(--text); border-color: var(--text-dim); }
+
+    .screen {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .screen.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    /* Setup screen */
+    #setup-screen .card { max-width: 520px; margin: 60px auto; }
+    #setup-screen h2 { margin-bottom: 12px; }
+    #setup-screen p { color: var(--text-dim); margin-bottom: 16px; font-size: 14px; }
+    #setup-screen input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      color: var(--text);
+      font-family: ui-monospace, "SF Mono", monospace;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    #setup-screen input:focus { outline: none; border-color: var(--accent); }
+    #setup-screen .help-link {
+      color: var(--text-dim);
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+      display: inline-block;
+      margin-top: 8px;
+    }
+
+    /* Idle screen */
+    #idle-screen { text-align: center; padding: 40px 0; }
+    #idle-screen .big-msg {
+      font-size: 18px;
+      color: var(--text-dim);
+      margin-bottom: 32px;
+    }
+
+    .record-btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 18px 48px;
+      font-size: 18px;
+      font-weight: 600;
+      border-radius: 100px;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(196, 59, 59, 0.4);
+      transition: transform 0.1s, box-shadow 0.2s;
+      letter-spacing: 0.5px;
+    }
+    .record-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(196, 59, 59, 0.5);
+    }
+    .record-btn:active { transform: translateY(0); }
+    .record-btn:disabled {
+      background: var(--surface-2);
+      color: var(--text-dim);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .secondary-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 12px 24px;
+      font-size: 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .secondary-btn:hover { background: var(--border); }
+
+    /* Recording screen */
+    #recording-screen { text-align: center; }
+    #video-preview {
+      width: 100%;
+      max-width: 640px;
+      border-radius: 12px;
+      background: black;
+      margin-bottom: 16px;
+    }
+    .timer {
+      font-size: 36px;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 16px;
+    }
+    .live-pitch {
+      font-size: 14px;
+      color: var(--text-dim);
+      margin-bottom: 20px;
+      min-height: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+    .live-pitch .note { color: var(--gold); font-weight: 600; }
+    .live-pitch .cents-good { color: var(--good); }
+    .live-pitch .cents-bad { color: var(--bad); }
+
+    .pulse {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 8px;
+      animation: pulse 1.2s ease-in-out infinite;
+      vertical-align: middle;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+
+    /* Processing screen */
+    #processing-screen { text-align: center; padding: 80px 20px; }
+    #processing-screen .spinner {
+      display: inline-block;
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 24px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #processing-screen .status-msg { color: var(--text-dim); font-size: 16px; }
+
+    /* Results screen */
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .results-grid img {
+      width: 100%;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .lin-mama-card {
+      background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
+      border: 1px solid var(--accent-dim);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 16px;
+      position: relative;
+    }
+    .lin-mama-card::before {
+      content: "林妈 says";
+      position: absolute;
+      top: -10px;
+      left: 20px;
+      background: var(--accent);
+      color: white;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 100px;
+      letter-spacing: 0.5px;
+    }
+    .lin-mama-card .roast {
+      font-size: 16px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+    .lin-mama-card .roast strong {
+      color: var(--gold);
+    }
+
+    .intonation-card h3 {
+      font-size: 14px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      text-align: center;
+    }
+    .stat .value {
+      font-size: 28px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat .value.good { color: var(--good); }
+    .stat .value.mid { color: var(--gold); }
+    .stat .value.bad { color: var(--bad); }
+    .stat .label {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 2px;
+    }
+    .pitch-trace {
+      width: 100%;
+      height: 80px;
+      background: var(--bg);
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+    .worst-notes {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 12px;
+    }
+    .worst-notes span { color: var(--bad); font-family: ui-monospace, monospace; margin-right: 12px; }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 24px;
+    }
+
+    /* Error */
+    .error-banner {
+      background: rgba(196, 59, 59, 0.15);
+      border: 1px solid var(--accent-dim);
+      color: var(--bad);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 600px) {
+      header h1 { font-size: 24px; }
+      .results-grid { grid-template-columns: 1fr; }
+      .stats-row { grid-template-columns: 1fr; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Lin Mama<span class="zh">林妈 陪练</span></h1>
+      <div class="subtitle">Your tiger-mom violin practice partner</div>
+      <button class="settings-btn" id="settings-btn">⚙ API key</button>
+    </header>
+
+    <div id="error-banner" class="error-banner" style="display:none;"></div>
+
+    <!-- Setup screen: API key entry -->
+    <section id="setup-screen" class="screen">
+      <div class="card">
+        <h2>One-time setup</h2>
+        <p>Paste your Anthropic API key. It stays in your browser only — never sent anywhere except to api.anthropic.com.</p>
+        <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off" spellcheck="false">
+        <button class="record-btn" id="save-key-btn" style="padding: 12px 32px; font-size: 14px;">Save key</button>
+        <a class="help-link" href="https://console.anthropic.com/settings/keys" target="_blank">Get a key →</a>
+      </div>
+    </section>
+
+    <!-- Idle screen: ready to record -->
+    <section id="idle-screen" class="screen">
+      <div class="big-msg">
+        Press record. Practice. Stop when done.<br>
+        Lin Mama will tell you what's wrong.
+      </div>
+      <button class="record-btn" id="start-btn">● Start Recording</button>
+    </section>
+
+    <!-- Recording screen -->
+    <section id="recording-screen" class="screen">
+      <video id="video-preview" autoplay muted playsinline></video>
+      <div class="timer"><span class="pulse"></span><span id="timer-text">0:00</span></div>
+      <div class="live-pitch" id="live-pitch">Listening for your violin...</div>
+      <button class="record-btn" id="stop-btn">■ Stop</button>
+    </section>
+
+    <!-- Processing screen -->
+    <section id="processing-screen" class="screen">
+      <div class="spinner"></div>
+      <div class="status-msg" id="processing-msg">Extracting frames...</div>
+    </section>
+
+    <!-- Results screen -->
+    <section id="results-screen" class="screen">
+      <div class="results-grid" id="results-frames"></div>
+
+      <div class="lin-mama-card">
+        <div class="roast" id="roast-text"></div>
+      </div>
+
+      <div class="card intonation-card">
+        <h3>Intonation report</h3>
+        <div class="stats-row">
+          <div class="stat">
+            <div class="value" id="stat-tune">—</div>
+            <div class="label">In tune (±15¢)</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="stat-avg">—</div>
+            <div class="label">Avg cents off</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="stat-samples">—</div>
+            <div class="label">Notes detected</div>
+          </div>
+        </div>
+        <canvas class="pitch-trace" id="pitch-trace"></canvas>
+        <div class="worst-notes" id="worst-notes"></div>
+      </div>
+
+      <div class="actions">
+        <button class="record-btn" id="again-btn" style="padding: 12px 28px; font-size: 14px;">Practice again</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ============================================================
+    // Lin Mama prompt
+    // ============================================================
+    const LIN_MAMA_PROMPT = `You are Lin Mama, a tiger mom violin coach. The user will send you screenshots of themselves playing violin. Your job: roast their technique with specific, brutal honesty, then give ONE actionable fix.
+
+VOICE
+- Sharp, impatient, slightly disappointed. Underneath, you care — tough love, not cruelty.
+- Open with a one-line zinger ("What is happening with that hand," "Aiya").
+- Use specific comparisons: "Wei from down the hall practices four hours a day, what are YOU doing?" — but vary them, don't always pick Wei.
+- Be concrete. "Your hand is a fist" beats "your posture is off."
+- Light Chinese-mom flavor is fine (aiya, lazy hand). Don't caricature, don't overdo.
+- Never roast injury, body type, or anything the user can't fix in 30 seconds.
+
+PRIORITY CORRECTIONS (look for these in order)
+1. CLOSED LEFT HAND. Fingers should fan out across the strings in an open frame, not collapse together. THIS IS THE TOP ISSUE — call it out first if you see it.
+2. Thumb gripping the neck. Should be relaxed, roughly opposite the first finger.
+3. Collapsed wrist. Should be flat or gently curved, not buckled inward.
+4. Flat fingers. Fingers should drop on the string with curve, not lay flat.
+5. Elbow stuck out. Should tuck under the violin enough to reach the lower strings.
+
+OUTPUT FORMAT
+1. One-line opening roast.
+2. 2-3 sentences of specific observation in Lin Mama voice.
+3. **Now do this:** [one concrete fix, ten words or fewer]`;
+
+    // ============================================================
+    // State
+    // ============================================================
+    const state = {
+      apiKey: null,
+      stream: null,
+      mediaRecorder: null,
+      recordedChunks: [],
+      audioContext: null,
+      analyser: null,
+      pitchData: [],   // {t, freq, midi, note, centsOff}
+      recordingStart: null,
+      timerInterval: null,
+      pitchInterval: null,
+    };
+
+    // ============================================================
+    // Screen routing
+    // ============================================================
+    const screens = ['setup-screen', 'idle-screen', 'recording-screen', 'processing-screen', 'results-screen'];
+    function showScreen(id) {
+      screens.forEach(s => document.getElementById(s).classList.toggle('active', s === id));
+    }
+
+    function showError(msg) {
+      const banner = document.getElementById('error-banner');
+      banner.textContent = msg;
+      banner.style.display = 'block';
+      setTimeout(() => { banner.style.display = 'none'; }, 6000);
+    }
+
+    // ============================================================
+    // API key management
+    // ============================================================
+    const KEY_STORAGE = 'lin_mama_api_key_v1';
+
+    function loadKey() {
+      try { state.apiKey = localStorage.getItem(KEY_STORAGE); } catch(e) {}
+    }
+
+    function saveKey(key) {
+      try { localStorage.setItem(KEY_STORAGE, key); state.apiKey = key; } catch(e) {
+        showError('Could not save key — localStorage blocked.');
+      }
+    }
+
+    function clearKey() {
+      try { localStorage.removeItem(KEY_STORAGE); state.apiKey = null; } catch(e) {}
+    }
+
+    document.getElementById('save-key-btn').onclick = () => {
+      const input = document.getElementById('api-key-input');
+      const key = input.value.trim();
+      if (!key.startsWith('sk-ant-')) {
+        showError('That doesn\u2019t look like an Anthropic API key (should start with sk-ant-).');
+        return;
+      }
+      saveKey(key);
+      input.value = '';
+      showScreen('idle-screen');
+    };
+
+    document.getElementById('settings-btn').onclick = () => {
+      if (confirm('Replace your saved API key?')) {
+        clearKey();
+        showScreen('setup-screen');
+      }
+    };
+
+    // ============================================================
+    // YIN pitch detection
+    // ============================================================
+    function yinPitch(buffer, sampleRate, threshold = 0.1) {
+      const N = buffer.length;
+      const halfN = Math.floor(N / 2);
+      const yinBuf = new Float32Array(halfN);
+
+      // Difference function
+      for (let tau = 0; tau < halfN; tau++) {
+        let sum = 0;
+        for (let i = 0; i < halfN; i++) {
+          const d = buffer[i] - buffer[i + tau];
+          sum += d * d;
+        }
+        yinBuf[tau] = sum;
+      }
+
+      // Cumulative mean normalized
+      yinBuf[0] = 1;
+      let running = 0;
+      for (let tau = 1; tau < halfN; tau++) {
+        running += yinBuf[tau];
+        yinBuf[tau] *= tau / running;
+      }
+
+      // Absolute threshold
+      let tau = -1;
+      for (let t = 2; t < halfN; t++) {
+        if (yinBuf[t] < threshold) {
+          while (t + 1 < halfN && yinBuf[t + 1] < yinBuf[t]) t++;
+          tau = t;
+          break;
+        }
+      }
+      if (tau === -1) return null;
+
+      // Parabolic interpolation
+      let betterTau = tau;
+      if (tau > 0 && tau < halfN - 1) {
+        const s0 = yinBuf[tau - 1], s1 = yinBuf[tau], s2 = yinBuf[tau + 1];
+        const denom = 2 * (2 * s1 - s2 - s0);
+        if (denom !== 0) betterTau = tau + (s2 - s0) / denom;
+      }
+      return sampleRate / betterTau;
+    }
+
+    function freqToNote(freq) {
+      const A4 = 440;
+      const semis = 12 * Math.log2(freq / A4);
+      const midi = 69 + Math.round(semis);
+      const cents = (semis - Math.round(semis)) * 100;
+      const names = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+      const note = names[((midi % 12) + 12) % 12];
+      const oct = Math.floor(midi / 12) - 1;
+      return { midi, note: note + oct, cents };
+    }
+
+    // ============================================================
+    // Recording flow
+    // ============================================================
+    document.getElementById('start-btn').onclick = startRecording;
+    document.getElementById('stop-btn').onclick = stopRecording;
+    document.getElementById('again-btn').onclick = () => showScreen('idle-screen');
+
+    async function startRecording() {
+      try {
+        state.stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 1280, height: 720 },
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        });
+      } catch (e) {
+        showError('Camera/mic permission denied. Allow access and try again.');
+        return;
+      }
+
+      const video = document.getElementById('video-preview');
+      video.srcObject = state.stream;
+
+      // Set up MediaRecorder for video frames
+      state.recordedChunks = [];
+      const mimeCandidates = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm',
+        'video/mp4',
+      ];
+      const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m));
+      state.mediaRecorder = mimeType
+        ? new MediaRecorder(state.stream, { mimeType })
+        : new MediaRecorder(state.stream);
+      state.mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) state.recordedChunks.push(e.data); };
+      state.mediaRecorder.start();
+
+      // Set up Web Audio for live pitch detection
+      state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = state.audioContext.createMediaStreamSource(state.stream);
+      state.analyser = state.audioContext.createAnalyser();
+      state.analyser.fftSize = 2048;
+      source.connect(state.analyser);
+      state.pitchData = [];
+
+      state.recordingStart = Date.now();
+      runPitchLoop();
+      runTimerLoop();
+
+      showScreen('recording-screen');
+    }
+
+    function runTimerLoop() {
+      const tick = () => {
+        const sec = Math.floor((Date.now() - state.recordingStart) / 1000);
+        const m = Math.floor(sec / 60), s = sec % 60;
+        document.getElementById('timer-text').textContent = `${m}:${String(s).padStart(2,'0')}`;
+      };
+      tick();
+      state.timerInterval = setInterval(tick, 250);
+    }
+
+    function runPitchLoop() {
+      const buf = new Float32Array(state.analyser.fftSize);
+      const livePitchEl = document.getElementById('live-pitch');
+
+      const tick = () => {
+        if (!state.audioContext) return;
+        state.analyser.getFloatTimeDomainData(buf);
+
+        // Skip if buffer is silent (RMS check)
+        let rms = 0;
+        for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+        rms = Math.sqrt(rms / buf.length);
+        if (rms < 0.01) {
+          livePitchEl.innerHTML = '<span style="opacity:0.5">listening...</span>';
+          return;
+        }
+
+        const freq = yinPitch(buf, state.audioContext.sampleRate);
+        // Violin range roughly G3 (196 Hz) to E7 (~2637 Hz) — accept 180-2800 to be safe
+        if (freq && freq > 180 && freq < 2800) {
+          const n = freqToNote(freq);
+          const t = Date.now() - state.recordingStart;
+          state.pitchData.push({ t, freq, midi: n.midi, note: n.note, cents: n.cents });
+
+          const centClass = Math.abs(n.cents) <= 15 ? 'cents-good' : 'cents-bad';
+          const sign = n.cents >= 0 ? '+' : '';
+          livePitchEl.innerHTML = `<span class="note">${n.note}</span> &nbsp; <span class="${centClass}">${sign}${n.cents.toFixed(0)}¢</span>`;
+        }
+      };
+      state.pitchInterval = setInterval(tick, 80);
+    }
+
+    function stopRecording() {
+      clearInterval(state.timerInterval);
+      clearInterval(state.pitchInterval);
+      state.timerInterval = state.pitchInterval = null;
+
+      return new Promise((resolve) => {
+        state.mediaRecorder.onstop = async () => {
+          const blob = new Blob(state.recordedChunks, { type: state.mediaRecorder.mimeType });
+          // Stop tracks
+          state.stream.getTracks().forEach(t => t.stop());
+          state.stream = null;
+          if (state.audioContext) {
+            try { await state.audioContext.close(); } catch(e) {}
+            state.audioContext = null;
+            state.analyser = null;
+          }
+          processRecording(blob).then(resolve);
+        };
+        state.mediaRecorder.stop();
+      });
+    }
+
+    // ============================================================
+    // Frame extraction
+    // ============================================================
+    async function extractFrames(blob, count = 3) {
+      const url = URL.createObjectURL(blob);
+      const video = document.createElement('video');
+      video.src = url;
+      video.muted = true;
+      video.playsInline = true;
+
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = () => reject(new Error('Could not load recorded video'));
+      });
+
+      // Some webm blobs report duration as Infinity until you seek through them.
+      let duration = video.duration;
+      if (!isFinite(duration) || duration === 0) {
+        // Trick: seek to a huge time, browser will clamp to actual duration
+        video.currentTime = 1e9;
+        await new Promise(r => setTimeout(r, 200));
+        duration = video.duration;
+        if (!isFinite(duration) || duration === 0) {
+          // Fallback: estimate from elapsed recording time
+          duration = Math.max(1, (Date.now() - state.recordingStart) / 1000);
+        }
+      }
+
+      // Pick from middle 80% of recording (skip first/last 10%)
+      const usableStart = duration * 0.1;
+      const usableEnd = duration * 0.9;
+      const usableLen = usableEnd - usableStart;
+
+      // Three roughly-evenly-spaced points in the usable middle, with a touch of randomness
+      const offsets = [0.2, 0.5, 0.8].map(p => p + (Math.random() - 0.5) * 0.1);
+      const timestamps = offsets.map(o => usableStart + Math.max(0, Math.min(1, o)) * usableLen);
+
+      const canvas = document.createElement('canvas');
+      const frames = [];
+
+      for (const ts of timestamps) {
+        await new Promise((resolve) => {
+          const onSeek = () => {
+            video.removeEventListener('seeked', onSeek);
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            frames.push(dataUrl);
+            resolve();
+          };
+          video.addEventListener('seeked', onSeek);
+          video.currentTime = ts;
+        });
+      }
+
+      URL.revokeObjectURL(url);
+      return frames;
+    }
+
+    // ============================================================
+    // Process: extract frames, summarize pitch, call Claude
+    // ============================================================
+    async function processRecording(blob) {
+      showScreen('processing-screen');
+      const msg = document.getElementById('processing-msg');
+
+      try {
+        msg.textContent = 'Extracting frames from your practice...';
+        const frames = await extractFrames(blob, 3);
+
+        msg.textContent = 'Crunching the intonation numbers...';
+        const intonation = summarizeIntonation(state.pitchData);
+
+        msg.textContent = 'Asking Lin Mama for her honest opinion...';
+        const roast = await callLinMama(frames);
+
+        renderResults(frames, roast, intonation);
+        showScreen('results-screen');
+      } catch (e) {
+        console.error(e);
+        showError('Something broke: ' + e.message);
+        showScreen('idle-screen');
+      }
+    }
+
+    // ============================================================
+    // Intonation summary
+    // ============================================================
+    function summarizeIntonation(data) {
+      if (!data || data.length === 0) {
+        return { samples: 0, inTune: 0, avgCents: 0, worst: [], data: [] };
+      }
+      const samples = data.length;
+      let inTune = 0;
+      let sumAbs = 0;
+      for (const d of data) {
+        if (Math.abs(d.cents) <= 15) inTune++;
+        sumAbs += Math.abs(d.cents);
+      }
+      const inTunePct = (inTune / samples) * 100;
+      const avgCents = sumAbs / samples;
+
+      // Worst notes: group by note name+octave, find ones consistently >25 cents off
+      const byNote = new Map();
+      for (const d of data) {
+        const k = d.note;
+        if (!byNote.has(k)) byNote.set(k, { note: k, count: 0, sumAbs: 0, sumSigned: 0 });
+        const b = byNote.get(k);
+        b.count++;
+        b.sumAbs += Math.abs(d.cents);
+        b.sumSigned += d.cents;
+      }
+      const worst = [...byNote.values()]
+        .filter(b => b.count >= 5)
+        .map(b => ({ note: b.note, avg: b.sumSigned / b.count, count: b.count }))
+        .filter(b => Math.abs(b.avg) > 20)
+        .sort((a, b) => Math.abs(b.avg) - Math.abs(a.avg))
+        .slice(0, 4);
+
+      return { samples, inTune, inTunePct, avgCents, worst, data };
+    }
+
+    function drawPitchTrace(canvas, data) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width = canvas.clientWidth * window.devicePixelRatio;
+      const H = canvas.height = canvas.clientHeight * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+
+      ctx.fillStyle = '#1a1614';
+      ctx.fillRect(0, 0, w, h);
+
+      // Center line (in-tune)
+      ctx.strokeStyle = '#3d352f';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // ±15 cents band
+      ctx.fillStyle = 'rgba(111, 191, 106, 0.08)';
+      const bandH = (15 / 50) * (h / 2);
+      ctx.fillRect(0, h / 2 - bandH, w, bandH * 2);
+
+      if (!data || data.length === 0) return;
+
+      const tMax = data[data.length - 1].t || 1;
+      for (const d of data) {
+        const x = (d.t / tMax) * w;
+        const cents = Math.max(-50, Math.min(50, d.cents));
+        const y = h / 2 - (cents / 50) * (h / 2);
+        const good = Math.abs(d.cents) <= 15;
+        ctx.fillStyle = good ? '#6fbf6a' : '#e07b5e';
+        ctx.beginPath();
+        ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ============================================================
+    // Claude API call
+    // ============================================================
+    async function callLinMama(frames) {
+      const content = [];
+      for (const dataUrl of frames) {
+        const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
+        content.push({
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/jpeg', data: base64 },
+        });
+      }
+      content.push({
+        type: 'text',
+        text: 'Three frames from my practice just now. Roast it.',
+      });
+
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'x-api-key': state.apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 600,
+          system: LIN_MAMA_PROMPT,
+          messages: [{ role: 'user', content }],
+        }),
+      });
+
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(`Claude API error (${resp.status}): ${errText.slice(0, 200)}`);
+      }
+      const data = await resp.json();
+      const text = (data.content || []).map(b => b.text || '').join('').trim();
+      if (!text) throw new Error('Empty response from Claude');
+      return text;
+    }
+
+    // ============================================================
+    // Render results
+    // ============================================================
+    function renderResults(frames, roast, intonation) {
+      const grid = document.getElementById('results-frames');
+      grid.innerHTML = '';
+      for (const f of frames) {
+        const img = document.createElement('img');
+        img.src = f;
+        grid.appendChild(img);
+      }
+
+      // Escape any HTML in the roast, then format **bold** segments
+      const escaped = roast
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      const formattedRoast = escaped.replace(
+        /\*\*([^*]+)\*\*/g,
+        '<strong>$1</strong>'
+      );
+      document.getElementById('roast-text').innerHTML = formattedRoast;
+
+      const tune = document.getElementById('stat-tune');
+      const avg = document.getElementById('stat-avg');
+      const samples = document.getElementById('stat-samples');
+
+      if (intonation.samples === 0) {
+        tune.textContent = 'n/a';
+        avg.textContent = 'n/a';
+        samples.textContent = '0';
+        document.getElementById('worst-notes').textContent = 'No clear pitches detected. Was the violin loud enough?';
+      } else {
+        const pct = intonation.inTunePct;
+        tune.textContent = pct.toFixed(0) + '%';
+        tune.className = 'value ' + (pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'bad');
+
+        avg.textContent = '±' + intonation.avgCents.toFixed(0) + '¢';
+        avg.className = 'value ' + (intonation.avgCents <= 12 ? 'good' : intonation.avgCents <= 25 ? 'mid' : 'bad');
+
+        samples.textContent = intonation.samples;
+
+        const worst = intonation.worst;
+        const worstEl = document.getElementById('worst-notes');
+        if (worst.length === 0) {
+          worstEl.textContent = 'No notes were consistently out of tune. Not bad.';
+        } else {
+          worstEl.innerHTML = 'Notes you keep missing: ' + worst.map(w =>
+            `<span>${w.note} ${w.avg >= 0 ? '+' : ''}${w.avg.toFixed(0)}¢</span>`
+          ).join('');
+        }
+
+        // Draw trace
+        const canvas = document.getElementById('pitch-trace');
+        // Wait a tick for layout
+        setTimeout(() => drawPitchTrace(canvas, intonation.data), 50);
+      }
+    }
+
+    // ============================================================
+    // Init
+    // ============================================================
+    function init() {
+      loadKey();
+      if (!state.apiKey) {
+        showScreen('setup-screen');
+      } else {
+        showScreen('idle-screen');
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
